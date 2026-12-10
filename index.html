@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thermal Analyzer für HIKMICRO</title>
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta name="theme-color" content="#e8590c">
+<script>
+(function(){try{var s=JSON.parse(localStorage.getItem("hmta.settings")||"{}");var t=s.theme||"system";
+var dark=t==="system"?matchMedia("(prefers-color-scheme: dark)").matches:t==="dark";document.documentElement.dataset.theme=dark?"dark":"light";}catch(e){document.documentElement.dataset.theme="light";}})();
+</script>
+<style>
+:root{--bg:#f4f5f7;--panel:#fff;--panel2:#eef0f3;--text:#1c1f24;--muted:#69707a;--line:#d9dde3;--accent:#e8590c;--accent2:#0b7285;--danger:#c92a2a;--canvas:#111}
+[data-theme=dark]{--bg:#121417;--panel:#1b1e23;--panel2:#23272d;--text:#e6e8eb;--muted:#9aa1ab;--line:#30353c;--accent:#ff7a2e;--accent2:#3bc9db;--danger:#ff6b6b;--canvas:#000}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+button,select,input{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 9px}
+button{cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+input[type=number]{width:72px}
+input[type=range]{padding:0;border:none;background:none;accent-color:var(--accent);width:100%;margin:0}
+.btn{display:inline-flex;align-items:center;gap:6px;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer;user-select:none}
+.btn:hover{border-color:var(--accent)}
+.btn.primary,button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.visually-hidden{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:none;border-radius:0;border-right:1px solid var(--line);background:var(--panel2)}
+.seg button:last-child{border-right:none}
+.seg button.active{background:var(--accent);color:#fff}
+.slider{display:grid;grid-template-columns:110px 1fr 44px;gap:8px;align-items:center;margin-bottom:8px;font-size:13px}
+.slider label{color:var(--muted)}
+.slider output{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
+header{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:16px;margin:0 8px 0 0;white-space:nowrap}
+header h1 span{color:var(--accent)}
+header h1 small{font-size:12px;font-weight:500;color:var(--muted);margin-left:4px}
+.sep{width:1px;height:24px;background:var(--line)}
+.grow{flex:1}
+main{flex:1;display:grid;grid-template-columns:220px 1fr 330px;min-height:0}
+aside{background:var(--panel);overflow:auto;min-height:0}
+#files{border-right:1px solid var(--line)}
+#side{border-left:1px solid var(--line)}
+.box{padding:10px 12px;border-bottom:1px solid var(--line)}
+.box h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+details.box summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;margin:-10px -12px;padding:10px 12px}
+details.box summary::-webkit-details-marker{display:none}
+details.box summary h3{margin:0}
+details.box summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+details.box[open] summary::after{transform:rotate(45deg)}
+details.box[open]>summary+*{margin-top:10px}
+details.box summary:hover h3{color:var(--text)}
+#filelist .f{display:flex;gap:8px;align-items:center;padding:6px;border-radius:6px;cursor:pointer;margin-bottom:4px}
+#filelist .f:hover{background:var(--panel2)}
+#filelist .f.sel{background:var(--panel2);outline:2px solid var(--accent)}
+#filelist canvas{width:42px;height:56px;border-radius:3px;flex:none;background:#000}
+#filelist .n{font-size:12px;word-break:break-all}
+#filelist .m{font-size:11px;color:var(--muted)}
+#filelist .x{margin-left:auto;padding:0 6px;border:none;background:none;color:var(--muted)}
+#center{display:flex;flex-direction:column;min-width:0;min-height:0}
+#stage{flex:1;position:relative;display:flex;gap:12px;align-items:center;justify-content:center;padding:12px;min-height:0;overflow:hidden;background:var(--canvas)}
+#tip{position:absolute;pointer-events:none;background:rgba(0,0,0,.75);color:#fff;font:600 13px system-ui,sans-serif;padding:2px 6px;border-radius:4px;white-space:nowrap;z-index:5;font-variant-numeric:tabular-nums}
+#stage .wrap{position:relative;display:flex;align-items:center;flex:none}
+#thermal{cursor:crosshair;display:block}
+#vis,#bar{display:block}
+#drop{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#aaa;text-align:center;padding:30px}
+#drop b{color:#eee;font-size:18px}
+body.dragging #stage{outline:3px dashed var(--accent);outline-offset:-8px}
+#readout{display:flex;gap:16px;padding:0 12px;background:var(--panel);border-top:1px solid var(--line);font-variant-numeric:tabular-nums;height:34px;line-height:34px;align-items:center;overflow:hidden;white-space:nowrap;flex:none}
+#readout .big{font-weight:600}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:3px 4px;text-align:right;font-size:13px}
+th{color:var(--muted);font-weight:500}
+td:first-child,th:first-child{text-align:left}
+tr.sel td{background:var(--panel2)}
+.del{border:none;background:none;color:var(--muted);padding:0 4px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.row label{color:var(--muted);font-size:13px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px}
+.kv div:nth-child(odd){color:var(--muted)}
+.hint{font-size:12px;color:var(--muted)}
+#profile{width:100%;height:120px;background:var(--panel2);border-radius:6px}
+textarea{width:100%;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px;resize:vertical;min-height:50px}
+footer{font-size:12px;color:var(--muted);padding:6px 12px;background:var(--panel);border-top:1px solid var(--line);text-align:center}
+footer a{color:var(--muted)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;max-width:520px;width:92%}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h2{margin-top:0;font-size:17px}
+dialog .row{justify-content:space-between}
+.warn{color:var(--danger)}
+@media (max-width:1000px){body{height:auto;min-height:100%}html,body{height:auto}main{grid-template-columns:1fr;flex:none}#files,#side{border:none;overflow:visible}#stage{flex:none}#center{min-height:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Thermal <span>Analyzer</span> <small data-i18n="forHik">für HIKMICRO</small></h1>
+  <label class="btn primary" for="fileIn"><svg class="icon" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span data-i18n="open">Bilder öffnen</span></label>
+  <button id="btnDemo" hidden data-i18n="demo" data-i18n-title="demoT">Beispiel laden</button>
+  <input type="file" id="fileIn" class="visually-hidden" accept=".jpg,.jpeg,image/jpeg" multiple>
+  <div class="seg" id="tools">
+    <button class="tool active" data-tool="none" data-i18n="toolNone" data-i18n-title="toolNoneT">Zeigen</button>
+    <button class="tool" data-tool="spot" data-i18n="toolSpot" data-i18n-title="toolSpotT">Punkt</button>
+    <button class="tool" data-tool="line" data-i18n="toolLine" data-i18n-title="toolLineT">Linie</button>
+    <button class="tool" data-tool="rect" data-i18n="toolRect" data-i18n-title="toolRectT">Bereich</button>
+  </div>
+  <div class="grow"></div>
+  <div class="seg">
+    <button id="btnCsv" disabled data-i18n="csvMatrix" data-i18n-title="csvMatrixT">CSV Matrix</button>
+    <button id="btnCsvAll" disabled data-i18n="csvAll" data-i18n-title="csvAllT">CSV Übersicht</button>
+    <button id="btnReport" disabled data-i18n="report" data-i18n-title="reportT">Bericht PNG</button>
+  </div>
+  <button id="btnSettings" data-i18n-title="settings" title="Einstellungen"><svg class="icon" viewBox="0 0 24 24" style="vertical-align:-3px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<main>
+  <aside id="files">
+    <div class="box"><h3 data-i18n="images">Bilder</h3><div id="filelist"></div>
+      <div class="hint" id="fileHint" data-i18n="fileHint">Wärmebild-JPGs der Kamera (HM….jpeg) hierher ziehen. Zugehörige Echtbilder (….VIS.jpeg) werden automatisch zugeordnet.</div>
+    </div>
+  </aside>
+
+  <section id="center">
+    <div id="stage">
+      <div id="tip" hidden></div>
+      <label id="drop" for="fileIn" style="cursor:pointer"><b data-i18n="dropTitle">Wärmebilder hierher ziehen</b><span data-i18n="dropSub">oder hier klicken. Alles wird nur lokal im Browser verarbeitet.</span></label>
+      <div class="wrap" id="wrapT" hidden><canvas id="thermal"></canvas></div>
+      <div class="wrap" id="wrapB" hidden><canvas id="bar"></canvas></div>
+      <div class="wrap" id="wrapV" hidden><canvas id="vis"></canvas></div>
+    </div>
+    <div id="readout"><span class="hint" data-i18n="readoutHint">Maus über das Wärmebild bewegen, um Temperaturen abzulesen.</span></div>
+  </section>
+
+  <aside id="side">
+    <details class="box" data-sec="display">
+      <summary><h3 data-i18n="display">Darstellung</h3></summary>
+      <div class="row"><label data-i18n="palette" style="width:110px">Palette</label><select id="palette" style="flex:1"></select></div>
+      <div class="row"><label data-i18n="scale" style="width:110px">Skala</label>
+        <select id="rangeMode" style="flex:1"><option value="auto" data-i18n="rangeAuto">automatisch</option><option value="manual" data-i18n="rangeManual">manuell</option></select></div>
+      <div class="row" id="rangeInputs" hidden><label style="width:110px">°C</label><input type="number" id="rMin" step="0.1" style="flex:1;width:0"> – <input type="number" id="rMax" step="0.1" style="flex:1;width:0"></div>
+      <div class="row"><label style="width:110px"></label><label><input type="checkbox" id="smooth"> <span data-i18n="smooth">Glätten</span></label></div>
+    </details>
+    <details class="box" data-sec="measurements">
+      <summary><h3 data-i18n="measurements">Messungen</h3></summary>
+      <table id="mtab"><thead><tr><th></th><th>Min</th><th>Max</th><th data-i18n="mean">Ø</th><th></th></tr></thead><tbody></tbody></table>
+      <div class="row" style="margin-top:6px">
+        <label><input type="checkbox" id="showHotCold" checked> <span data-i18n="hotCold">Hot-/Coldspot</span></label>
+        <button id="btnClearM" data-i18n="clearAll">Alle löschen</button>
+      </div>
+      <canvas id="profile" hidden></canvas>
+    </details>
+    <details class="box" data-sec="correction">
+      <summary><h3 data-i18n="correction">Korrektur</h3></summary>
+      <div class="row"><label data-i18n="emissivity" data-i18n-title="epsT" style="cursor:help;text-decoration:underline dotted">Emissionsgrad ε</label><input type="number" id="eps" min="0.05" max="1" step="0.01"></div>
+      <div class="row"><label data-i18n="reflTemp" data-i18n-title="reflTempT" style="cursor:help;text-decoration:underline dotted">Reflektierte Temp.</label><input type="number" id="trefl" step="0.5"> °C</div>
+      <div class="row"><button id="btnResetCorr" data-i18n="resetCorr" data-i18n-title="resetCorrT">Kamerawerte</button></div>
+      <div class="hint" data-i18n="corrHint">Näherung über Strahlungsgesetz (Breitband). Für glänzende Metalle besser mit Klebeband/Lack auf ε ≈ 0,95 messen.</div>
+    </details>
+    <details class="box" id="visBox" data-sec="visual">
+      <summary><h3 data-i18n="visual">Echtbild</h3></summary>
+      <div class="row"><label data-i18n="visMode" style="width:110px">Anzeige</label>
+        <select id="visMode">
+          <option value="side" data-i18n="visSide">daneben</option>
+          <option value="blend" data-i18n="visBlend">überlagert</option>
+          <option value="off" data-i18n="visOff">aus</option>
+        </select></div>
+      <div id="blendCtl" hidden>
+        <div class="slider"><label data-i18n="opacity">Deckkraft Wärme</label><input type="range" id="bOp" min="0" max="1" step="0.05"><output id="oOp"></output></div>
+        <div class="slider"><label data-i18n="zoom">Zoom Echtbild</label><input type="range" id="bZoom" min="0.8" max="2" step="0.01"><output id="oZoom"></output></div>
+        <div class="slider"><label data-i18n="shiftX">Versatz X</label><input type="range" id="bX" min="-0.25" max="0.25" step="0.005"><output id="oX"></output></div>
+        <div class="slider"><label data-i18n="shiftY">Versatz Y</label><input type="range" id="bY" min="-0.25" max="0.25" step="0.005"><output id="oY"></output></div>
+        <div class="row"><button id="btnBlendReset" data-i18n="resetAlign">Ausrichtung zurücksetzen</button></div>
+        <div class="hint" data-i18n="blendHint">Wärme- und Echtkamera sitzen versetzt (Parallaxe). Mit Zoom/X/Y ausrichten – gilt für alle Bilder.</div>
+      </div>
+      </div>
+      <div class="hint" id="noVis" hidden data-i18n="noVis">Kein Echtbild zugeordnet (….VIS.jpeg mit öffnen).</div>
+    </details>
+    <details class="box" data-sec="notes">
+      <summary><h3 data-i18n="notes">Notiz</h3></summary>
+      <textarea id="note" data-i18n-ph="notePh" placeholder="z. B. Prüfling, Messpunkt, Last"></textarea>
+    </details>
+    <details class="box" data-sec="info">
+      <summary><h3 data-i18n="info">Bildinfo</h3></summary>
+      <div class="kv" id="info"></div>
+    </details>
+  </aside>
+</main>
+
+<footer id="footer"></footer>
+
+<dialog id="dlgSettings">
+  <h2 data-i18n="settings">Einstellungen</h2>
+  <div class="row"><label data-i18n="language">Sprache</label>
+    <select id="setLang"><option value="auto" data-i18n="auto">Automatisch</option><option value="de">Deutsch</option><option value="en">English</option></select></div>
+  <div class="row"><label data-i18n="numFmt">Zahlenformat</label>
+    <select id="setNum"><option value="auto" data-i18n="numAuto">Automatisch (folgt Sprache)</option><option value="comma" data-i18n="numComma">12,5 – Komma (CSV mit ;)</option><option value="dot" data-i18n="numDot">12.5 – Punkt (CSV mit ,)</option></select></div>
+  <div class="row"><label data-i18n="appearance">Erscheinungsbild</label>
+    <select id="setTheme"><option value="system" data-i18n="themeSystem">System</option><option value="light" data-i18n="themeLight">Hell</option><option value="dark" data-i18n="themeDark">Dunkel</option></select></div>
+  <h3 style="font-size:13px;margin:16px 0 4px" data-i18n="privacy">Datenschutz</h3>
+  <p class="hint" data-i18n="privacyText">Alle Bilder werden ausschließlich lokal in deinem Browser verarbeitet. Es werden keine Bilder oder Messwerte hochgeladen. Gespeichert werden nur Einstellungen im Browser (localStorage).</p>
+  <h3 style="font-size:13px;margin:16px 0 4px" data-i18n="aboutData">Über die Messwerte</h3>
+  <p class="hint" data-i18n="aboutDataText">Das Tool liest die Sensor-Rohwerte (z. B. 192×256) aus den radiometrischen JPGs und rechnet sie über die im Bild gespeicherte Min-/Max-Temperatur in °C um. Abgleich mit der Kameraanzeige: ±0,2 °C bei kleinen Temperaturspannen. Bei großen Spannen ist die Umrechnung eine Näherung.</p>
+  <div class="row" style="justify-content:flex-end"><button id="btnCloseSettings" data-i18n="close">Schließen</button></div>
+</dialog>
+
+<script>
+"use strict";
+const VERSION="1.0.0";
+const $=id=>document.getElementById(id);
+
+/* =============== i18n =============== */
+const I18N={
+de:{open:"Bilder öffnen",forHik:"für HIKMICRO",demo:"Beispiel laden",demoT:"Lädt ein Beispielfoto (Wärme- und Echtbild) aus dem Projekt",demoFail:"Beispiel konnte nicht geladen werden.",toolNone:"Zeigen",toolNoneT:"Temperatur ablesen, Messungen auswählen",toolSpot:"Punkt",toolSpotT:"Klicken setzt einen Messpunkt",toolLine:"Linie",toolLineT:"Ziehen erzeugt ein Linienprofil",toolRect:"Bereich",toolRectT:"Ziehen erzeugt einen Messbereich",
+rangeAuto:"automatisch",rangeManual:"manuell",display:"Darstellung",palette:"Palette",scale:"Skala",shiftX:"Versatz X",shiftY:"Versatz Y",resetAlign:"Ausrichtung zurücksetzen",withVis:"+ Echtbild",iType:"Typ",snNote:" (vermutl.)",smooth:"Glätten",csvMatrix:"CSV Matrix",csvMatrixT:"Temperaturmatrix des aktuellen Bildes",csvAll:"CSV Übersicht",csvAllT:"Kennwerte und Messungen aller geöffneten Bilder",report:"Bericht PNG",reportT:"Bild mit Messungen, Farbskala, Echtbild und Daten",
+images:"Bilder",fileHint:"Wärmebild-JPGs der Kamera (HM….jpeg) hierher ziehen. Zugehörige Echtbilder (….VIS.jpeg) werden automatisch zugeordnet.",dropTitle:"Wärmebilder hierher ziehen",dropSub:"oder hier klicken. Alles wird nur lokal im Browser verarbeitet.",
+readoutHint:"Maus über das Wärmebild bewegen, um Temperaturen abzulesen.",measurements:"Messungen",mean:"Ø",hotCold:"Hot-/Coldspot",clearAll:"Alle löschen",correction:"Korrektur",emissivity:"Emissionsgrad ε",reflTemp:"Umgebungstemp. (Reflexion)",reflTempT:"Temperatur dessen, was sich im Messobjekt spiegelt – meist die Raumtemperatur hinter dir. Wichtig bei glänzenden Oberflächen (niedriger Emissionsgrad), bei matten Oberflächen fast ohne Einfluss.",epsT:"Wie stark die Oberfläche selbst Wärme abstrahlt: Haut, Lack, Kunststoff, Isolierband ≈ 0,95 · oxidiertes Metall ≈ 0,6–0,8 · blankes Kupfer/Alu ≈ 0,05–0,2.",resetCorrT:"Emissionsgrad und Umgebungstemperatur auf die Werte zurücksetzen, die beim Foto in der Kamera eingestellt waren (= Werte wie auf dem Kameradisplay).",resetCorr:"Kameraeinstellung wiederherstellen",
+corrHint:"Näherung über Strahlungsgesetz (Breitband). Für glänzende Metalle besser mit Klebeband/Lack auf ε ≈ 0,95 messen.",visual:"Echtbild",visMode:"Anzeige",visSide:"daneben",visBlend:"überlagert",visOff:"aus",opacity:"Deckkraft Wärme",zoom:"Zoom Echtbild",
+blendHint:"Wärme- und Echtkamera sitzen versetzt (Parallaxe). Mit Zoom/X/Y ausrichten – gilt für alle Bilder.",noVis:"Kein Echtbild zugeordnet (….VIS.jpeg mit öffnen).",notes:"Notiz",notePh:"z. B. Prüfling, Messpunkt, Last",info:"Bildinfo",
+settings:"Einstellungen",language:"Sprache",auto:"Automatisch",numFmt:"Zahlenformat",numAuto:"Automatisch (folgt Sprache)",numComma:"12,5 – Komma (CSV mit ;)",numDot:"12.5 – Punkt (CSV mit ,)",appearance:"Erscheinungsbild",themeSystem:"System",themeLight:"Hell",themeDark:"Dunkel",
+privacy:"Datenschutz",privacyText:"Alle Bilder werden ausschließlich lokal in deinem Browser verarbeitet. Es werden keine Bilder oder Messwerte hochgeladen. Gespeichert werden nur Einstellungen im Browser (localStorage).",
+aboutData:"Über die Messwerte",aboutDataText:"Das Tool liest die Sensor-Rohwerte (z. B. 192×256) aus den radiometrischen JPGs und rechnet sie über die im Bild gespeicherte Min-/Max-Temperatur in °C um. Abgleich mit der Kameraanzeige: ±0,2 °C bei kleinen Temperaturspannen. Bei großen Spannen ist die Umrechnung eine Näherung.",
+close:"Schließen",
+palIron:"Eisen",palRainbow:"Regenbogen",palWhite:"Weiß heiß",palBlack:"Schwarz heiß",palLava:"Lava",palArctic:"Arktis",
+spot:"P",line:"L",rect:"B",hot:"Max",cold:"Min",
+iFile:"Datei",iDate:"Aufnahme",iSize:"Sensor",iEps:"Emissionsgrad",iDist:"Abstand",iHum:"Luftfeuchte",iRefl:"Umgebungstemp.",iRange:"Messbereich",iMinMax:"Min / Max",iMean:"Mittelwert",iModel:"Kamera (Typ)",iFw:"Firmware",iSn:"Seriennr.",
+notRadiometric:"enthält keine radiometrischen Daten und wurde übersprungen.",visOnly:"Echtbild ohne passendes Wärmebild:",corrActive:"Korrektur aktiv",camShort:"Kamera",
+csvCols:["Datei","Aufnahme","Notiz","Messung","Typ","Min °C","Max °C","Mittel °C","x1","y1","x2","y2","Emissionsgrad","Umgebungstemp. °C"],typeSpot:"Punkt",typeLine:"Linie",typeRect:"Bereich",typeImg:"Gesamtbild",
+pixel:"Pixel",footerUnofficial:"Inoffizielles Tool – nicht mit HIKMICRO verbunden.",license:"Open Source (MIT-Lizenz)",reportTitle:"Thermografie-Bericht",createdWith:"Erstellt mit",profileOf:"Profil",distance:"Abstand",
+unknownFmt:"Unbekanntes Dateiformat",loaded:"geladen"},
+en:{open:"Open images",forHik:"for HIKMICRO",demo:"Load example",demoT:"Loads an example photo (thermal and visual) from the project",demoFail:"Could not load the example.",toolNone:"Inspect",toolNoneT:"Read temperatures, select measurements",toolSpot:"Spot",toolSpotT:"Click to add a spot",toolLine:"Line",toolLineT:"Drag to add a line profile",toolRect:"Area",toolRectT:"Drag to add a measurement area",
+rangeAuto:"auto",rangeManual:"manual",display:"Display",palette:"Palette",scale:"Scale",shiftX:"Offset X",shiftY:"Offset Y",resetAlign:"Reset alignment",withVis:"+ visual",iType:"Type",snNote:" (probably)",smooth:"Smooth",csvMatrix:"CSV matrix",csvMatrixT:"Temperature matrix of the current image",csvAll:"CSV summary",csvAllT:"Key values and measurements of all open images",report:"Report PNG",reportT:"Image with measurements, scale, visual photo and data",
+images:"Images",fileHint:"Drop the camera's thermal JPGs (HM….jpeg) here. Matching visual photos (….VIS.jpeg) are paired automatically.",dropTitle:"Drop thermal images here",dropSub:"or click here. Everything is processed locally in your browser.",
+readoutHint:"Move the mouse over the thermal image to read temperatures.",measurements:"Measurements",mean:"Avg",hotCold:"Hot/cold spot",clearAll:"Clear all",correction:"Correction",emissivity:"Emissivity ε",reflTemp:"Ambient temp. (reflection)",reflTempT:"Temperature of what is reflected in the object – usually the room behind you. Matters for shiny surfaces (low emissivity), hardly any effect on matte surfaces.",epsT:"How strongly the surface itself emits heat: skin, paint, plastic, insulating tape ≈ 0.95 · oxidised metal ≈ 0.6–0.8 · bare copper/aluminium ≈ 0.05–0.2.",resetCorrT:"Reset emissivity and ambient temperature to the values set in the camera when the photo was taken (= values as on the camera display).",resetCorr:"Restore camera settings",
+corrHint:"Approximation via radiation law (broadband). For shiny metals, better measure on tape/paint with ε ≈ 0.95.",visual:"Visual photo",visMode:"Display",visSide:"side by side",visBlend:"blended",visOff:"off",opacity:"Thermal opacity",zoom:"Visual zoom",
+blendHint:"Thermal and visual cameras are offset (parallax). Align with zoom/X/Y – applies to all images.",noVis:"No visual photo paired (open the ….VIS.jpeg too).",notes:"Note",notePh:"e.g. device under test, spot, load",info:"Image info",
+settings:"Settings",language:"Language",auto:"Automatic",numFmt:"Number format",numAuto:"Automatic (follows language)",numComma:"12,5 – comma (CSV with ;)",numDot:"12.5 – dot (CSV with ,)",appearance:"Appearance",themeSystem:"System",themeLight:"Light",themeDark:"Dark",
+privacy:"Privacy",privacyText:"All images are processed only locally in your browser. No images or measurements are uploaded. Only settings are stored in the browser (localStorage).",
+aboutData:"About the measurements",aboutDataText:"The tool reads the raw sensor values (e.g. 192×256) from the radiometric JPGs and converts them to °C using the min/max temperature stored in the image. Compared with the camera display: ±0.2 °C for small temperature spans. For large spans the conversion is an approximation.",
+close:"Close",
+palIron:"Iron",palRainbow:"Rainbow",palWhite:"White hot",palBlack:"Black hot",palLava:"Lava",palArctic:"Arctic",
+spot:"P",line:"L",rect:"A",hot:"Max",cold:"Min",
+iFile:"File",iDate:"Captured",iSize:"Sensor",iEps:"Emissivity",iDist:"Distance",iHum:"Humidity",iRefl:"Ambient temp.",iRange:"Range",iMinMax:"Min / Max",iMean:"Mean",iModel:"Camera (type)",iFw:"Firmware",iSn:"Serial no.",
+notRadiometric:"contains no radiometric data and was skipped.",visOnly:"Visual photo without matching thermal image:",corrActive:"Correction active",camShort:"camera",
+csvCols:["File","Captured","Note","Measurement","Type","Min °C","Max °C","Mean °C","x1","y1","x2","y2","Emissivity","Ambient temp. °C"],typeSpot:"Spot",typeLine:"Line",typeRect:"Area",typeImg:"Full image",
+pixel:"Pixel",footerUnofficial:"Unofficial tool – not affiliated with HIKMICRO.",license:"Open source (MIT license)",reportTitle:"Thermography report",createdWith:"Created with",profileOf:"Profile",distance:"Distance",
+unknownFmt:"Unknown file format",loaded:"loaded"}
+};
+const SEC_DEF={display:true,measurements:true,correction:false,visual:true,notes:false,info:false};
+let settings={sec:SEC_DEF,lang:"auto",num:"auto",theme:"system",palette:"iron",smooth:false,visMode:"side",bOp:.6,bZoom:1.25,bX:0,bY:0,hotCold:true};
+try{Object.assign(settings,JSON.parse(localStorage.getItem("hmta.settings")||"{}"));}catch(e){}
+function saveSettings(){try{localStorage.setItem("hmta.settings",JSON.stringify(settings));}catch(e){}}
+function lang(){return settings.lang!=="auto"?settings.lang:((navigator.language||"en").toLowerCase().startsWith("de")?"de":"en");}
+function t(k){return (I18N[lang()]||I18N.en)[k]??I18N.en[k]??k;}
+function comma(){return settings.num==="comma"||(settings.num==="auto"&&lang()==="de");}
+function fmt(v,d=1){if(v==null||!isFinite(v))return "–";const s=v.toFixed(d);return comma()?s.replace(".",","):s;}
+function applyI18n(){
+  document.documentElement.lang=lang();
+  document.querySelectorAll("[data-i18n]").forEach(e=>e.textContent=t(e.dataset.i18n));
+  document.querySelectorAll("[data-i18n-title]").forEach(e=>e.title=t(e.dataset.i18nTitle));
+  document.querySelectorAll("[data-i18n-ph]").forEach(e=>e.placeholder=t(e.dataset.i18nPh));
+  fillPalettes(); renderFooter(); refreshAll();
+}
+function renderFooter(){
+  $("footer").innerHTML=`Thermal Analyzer v${VERSION} · <a href="https://github.com/voltmeister/hikmicro-thermal-analyzer" target="_blank" rel="noopener">GitHub</a> · ${t("license")} · © 2026 Daniel Ettenhuber (<a href="https://voltmeister.de/" target="_blank" rel="noopener">voltmeister.de</a>) · ${t("footerUnofficial")}`;
+}
+
+/* =============== Paletten =============== */
+const PAL_STOPS={
+  iron:[[0,0,0,0],[.15,32,0,90],[.35,140,0,150],[.55,220,50,40],[.75,250,150,0],[.9,255,220,60],[1,255,255,230]],
+  rainbow:[[0,0,0,90],[.15,0,40,220],[.3,0,170,230],[.45,0,200,90],[.6,200,230,0],[.75,255,150,0],[.9,240,30,30],[1,255,230,230]],
+  white:[[0,0,0,0],[1,255,255,255]],
+  black:[[0,255,255,255],[1,0,0,0]],
+  lava:[[0,10,10,40],[.3,60,20,120],[.5,180,30,60],[.7,240,110,20],[.9,255,210,80],[1,255,255,200]],
+  arctic:[[0,10,20,80],[.4,40,110,200],[.6,140,200,240],[.75,240,200,80],[.9,250,110,30],[1,255,240,200]]
+};
+const PAL_KEYS={iron:"palIron",rainbow:"palRainbow",white:"palWhite",black:"palBlack",lava:"palLava",arctic:"palArctic"};
+const LUT={};
+for(const [k,st] of Object.entries(PAL_STOPS)){
+  const a=new Uint8ClampedArray(256*3);
+  for(let i=0;i<256;i++){const x=i/255;let j=0;while(j<st.length-2&&x>st[j+1][0])j++;
+    const [x0,r0,g0,b0]=st[j],[x1,r1,g1,b1]=st[j+1],f=(x-x0)/(x1-x0||1);
+    a[i*3]=r0+(r1-r0)*f;a[i*3+1]=g0+(g1-g0)*f;a[i*3+2]=b0+(b1-b0)*f;}
+  LUT[k]=a;
+}
+function fillPalettes(){const s=$("palette");s.innerHTML="";for(const k in PAL_STOPS){const o=document.createElement("option");o.value=k;o.textContent=t(PAL_KEYS[k]);s.appendChild(o);}s.value=settings.palette;}
+
+/* =============== Parser =============== */
+function u8str(u,o,n){let s="";for(let i=0;i<n;i++)s+=String.fromCharCode(u[o+i]);return s;}
+function findEOI(u){
+  // JPEG-Segmente bis SOS durchlaufen, dann erstes FFD9 im Datenstrom suchen
+  if(u[0]!==0xFF||u[1]!==0xD8)return -1;
+  let i=2;
+  while(i<u.length-4){
+    if(u[i]!==0xFF)return -1;
+    const m=u[i+1];
+    if(m===0xD8||m===0x01||(m>=0xD0&&m<=0xD7)){i+=2;continue;}
+    const L=(u[i+2]<<8)|u[i+3];
+    if(m===0xDA){i+=2+L;break;}
+    i+=2+L;
+  }
+  for(;i<u.length-1;i++) if(u[i]===0xFF&&u[i+1]===0xD9) return i;
+  return -1;
+}
+function findBytes(u,str,from=0){const b=[...str].map(c=>c.charCodeAt(0));outer:for(let i=from;i<=u.length-b.length;i++){for(let j=0;j<b.length;j++)if(u[i+j]!==b[j])continue outer;return i;}return -1;}
+function parseExifDate(u){const i=findBytes(u.subarray(0,Math.min(u.length,65536)),"20");
+  // DateTimeOriginal-artige Zeichenkette "YYYY:MM:DD HH:MM:SS"
+  const s=u8str(u,0,Math.min(u.length,65536));const m=s.match(/(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
+  return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]):null;}
+function dateFromName(n){const m=n.match(/(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/);return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]):null;}
+
+function parseThermal(buf,name){
+  const u=new Uint8Array(buf), dv=new DataView(buf);
+  let e=findEOI(u), h=-1;
+  if(e>0&&u8str(u,e+2,4)==="HDRI") h=e+2; else h=findBytes(u,"HDRI");
+  if(h<0) return null;
+  const W=dv.getUint32(h+12,true), H=dv.getUint32(h+16,true), size=dv.getUint32(h+20,true);
+  if(!(W>0&&W<=1024&&H>0&&H<=1024&&size>=W*H*2)) return null;
+  const raw=new Uint16Array(W*H);
+  for(let i=0;i<W*H;i++) raw[i]=dv.getUint16(h+44+i*2,true);
+  const p=h+44+size;
+  const f=o=>(p+o+4<=u.length)?dv.getFloat32(p+o,true):NaN;
+  const meta={eps:f(160),hum:f(168),trefl:f(180),dist:f(184),tmax:f(248),tmin:f(252),rHi:f(260),rLo:f(264)};
+  if(!isFinite(meta.tmax)||!isFinite(meta.tmin)||meta.tmax<meta.tmin) return null;
+  let rmin=65535,rmax=0;for(const v of raw){if(v<rmin)rmin=v;if(v>rmax)rmax=v;}
+  const k=rmax>rmin?(meta.tmax-meta.tmin)/(rmax-rmin):0;
+  const T0=new Float32Array(W*H);for(let i=0;i<raw.length;i++)T0[i]=meta.tmin+(raw[i]-rmin)*k;
+  const tail=u8str(u,p,Math.min(u.length-p,40000));
+  const model=(tail.match(/HM-[A-Z0-9\-]+\/[A-Z0-9\-]+?(?=\x00)/)||[""])[0];const esc=model.replace(/[.*+?^${}()|[\]\\\/]/g,"\\$&");const ms=model?new RegExp(esc+"\\d{8}[A-Z]{4}([A-Z]{2}\\d{5,})").exec(tail):null;
+  const fw=(tail.match(/V\d+\.\d+\.\d+ ?build \d+/)||[""])[0];
+  const sn=ms?ms[1]:"";
+  return {name,W,H,raw,T0,meta,model,fw,sn,date:dateFromName(name)||parseExifDate(u),
+    eps:meta.eps>0&&meta.eps<=1?meta.eps:0.95,trefl:isFinite(meta.trefl)?meta.trefl:20,
+    marks:[],note:"",vis:null,jpg:null};
+}
+
+/* =============== Zustand =============== */
+const imgs=[]; let cur=-1, tool="none", selMark=-1, drag=null, hover=null;
+const S=3; // Anzeigeskalierung im Canvas
+
+function temps(im){
+  // Emissionsgrad-/Reflexionskorrektur (Näherung Stefan-Boltzmann)
+  if(Math.abs(im.eps-im.meta.eps)<1e-4&&Math.abs(im.trefl-im.meta.trefl)<1e-3) return im.T0;
+  if(im._cacheKey===im.eps+"|"+im.trefl) return im._T;
+  const e0=im.meta.eps,e1=im.eps,tr0=Math.pow(im.meta.trefl+273.15,4),tr1=Math.pow(im.trefl+273.15,4);
+  const T=new Float32Array(im.T0.length);
+  for(let i=0;i<T.length;i++){const w=e0*Math.pow(im.T0[i]+273.15,4)+(1-e0)*tr0;const x=(w-(1-e1)*tr1)/e1;T[i]=x>0?Math.pow(x,.25)-273.15:NaN;}
+  im._T=T; im._cacheKey=im.eps+"|"+im.trefl; return T;
+}
+function stats(im,T,x1,y1,x2,y2,isLine){
+  let mn=Infinity,mx=-Infinity,s=0,n=0,pmin=null,pmax=null;const pts=[];
+  const add=(x,y)=>{x=Math.max(0,Math.min(im.W-1,Math.round(x)));y=Math.max(0,Math.min(im.H-1,Math.round(y)));const v=T[y*im.W+x];if(!isFinite(v))return;pts.push(v);if(v<mn){mn=v;pmin=[x,y];}if(v>mx){mx=v;pmax=[x,y];}s+=v;n++;};
+  if(isLine){const L=Math.max(1,Math.ceil(Math.hypot(x2-x1,y2-y1)));for(let i=0;i<=L;i++)add(x1+(x2-x1)*i/L,y1+(y2-y1)*i/L);}
+  else{const ax=Math.round(Math.min(x1,x2)),bx=Math.round(Math.max(x1,x2)),ay=Math.round(Math.min(y1,y2)),by=Math.round(Math.max(y1,y2));for(let y=ay;y<=by;y++)for(let x=ax;x<=bx;x++)add(x,y);}
+  return {min:mn,max:mx,mean:n?s/n:NaN,pmin,pmax,pts};
+}
+function range(im,T){
+  if(settings.rangeMode==="manual"&&isFinite(settings.rMin)&&isFinite(settings.rMax)&&settings.rMax>settings.rMin) return [settings.rMin,settings.rMax];
+  let mn=Infinity,mx=-Infinity;for(const v of T){if(v<mn)mn=v;if(v>mx)mx=v;}
+  if(mx-mn<0.5){const c=(mx+mn)/2;mn=c-.25;mx=c+.25;}
+  return [mn,mx];
+}
+
+/* =============== Laden =============== */
+async function loadFiles(list){
+  const files=[...list].filter(f=>/\.jpe?g$/i.test(f.name));
+  const vis=[],th=[];for(const f of files)(/\.vis\.jpe?g$/i.test(f.name)?vis:th).push(f);
+  const msgs=[];
+  for(const f of th){
+    const buf=await f.arrayBuffer();const im=parseThermal(buf,f.name);
+    if(!im){msgs.push(`${f.name} ${t("notRadiometric")}`);continue;}
+    im.jpg=await createImageBitmap(new Blob([buf],{type:"image/jpeg"}));
+    const ex=imgs.findIndex(x=>x.name===f.name);if(ex>=0)imgs.splice(ex,1,im);else imgs.push(im);
+  }
+  for(const f of vis){
+    const base=f.name.replace(/\.vis\.jpe?g$/i,"").toLowerCase();
+    const im=imgs.find(x=>x.name.replace(/\.jpe?g$/i,"").toLowerCase()===base);
+    if(im) im.vis=await createImageBitmap(f); else msgs.push(`${t("visOnly")} ${f.name}`);
+  }
+  imgs.sort((a,b)=>(a.date||0)-(b.date||0)||a.name.localeCompare(b.name));
+  if(msgs.length) alert(msgs.join("\n"));
+  if(imgs.length&&cur<0) cur=0;
+  if(th.length){const last=imgs.findIndex(x=>x.name===th[th.length-1].name);if(last>=0)cur=last;}
+  renderFileList(); select(cur);
+}
+$("fileIn").onchange=e=>{loadFiles(e.target.files);e.target.value="";};
+let dragCnt=0;
+addEventListener("dragenter",e=>{e.preventDefault();dragCnt++;document.body.classList.add("dragging");});
+addEventListener("dragleave",e=>{if(--dragCnt<=0){dragCnt=0;document.body.classList.remove("dragging");}});
+addEventListener("dragover",e=>e.preventDefault());
+addEventListener("drop",e=>{e.preventDefault();dragCnt=0;document.body.classList.remove("dragging");if(e.dataTransfer.files.length)loadFiles(e.dataTransfer.files);});
+
+/* =============== Dateiliste =============== */
+function renderFileList(){
+  const L=$("filelist");L.innerHTML="";
+  imgs.forEach((im,i)=>{
+    const d=document.createElement("div");d.className="f"+(i===cur?" sel":"");
+    const c=document.createElement("canvas");c.width=im.W;c.height=im.H;drawThermal(c.getContext("2d"),im,1,false);
+    const T=temps(im);let mn=Infinity,mx=-Infinity;for(const v of T){if(v<mn)mn=v;if(v>mx)mx=v;}
+    d.innerHTML=`<div><div class="n"></div><div class="m">${im.date?im.date.toLocaleString(lang()):""}<br>${fmt(mn)} … ${fmt(mx)} °C${im.vis?" · "+t("withVis"):""}</div></div><button class="x" title="✕">✕</button>`;
+    d.querySelector(".n").textContent=im.name;d.prepend(c);
+    d.onclick=ev=>{if(ev.target.classList.contains("x")){imgs.splice(i,1);if(cur>=imgs.length)cur=imgs.length-1;renderFileList();select(cur);return;}select(i);};
+    L.appendChild(d);
+  });
+  $("fileHint").hidden=imgs.length>0;
+}
+function select(i){
+  cur=i;selMark=-1;
+  document.querySelectorAll("#filelist .f").forEach((e,j)=>e.classList.toggle("sel",j===i));
+  const has=i>=0&&imgs[i];
+  $("drop").hidden=!!has;$("wrapT").hidden=$("wrapB").hidden=!has;
+  ["btnCsv","btnCsvAll","btnReport"].forEach(b=>$(b).disabled=!has);
+  if(!has){$("wrapV").hidden=true;$("mtab").tBodies[0].innerHTML="";$("info").innerHTML="";return;}
+  const im=imgs[i];$("eps").value=im.eps.toFixed(2);$("trefl").value=im.trefl.toFixed(1);$("note").value=im.note;
+  refreshAll();
+}
+
+/* =============== Zeichnen =============== */
+function drawThermal(ctx,im,scale,smooth){
+  const T=temps(im),[lo,hi]=range(im,T),lut=LUT[settings.palette]||LUT.iron;
+  const id=new ImageData(im.W,im.H),d=id.data;
+  for(let i=0;i<T.length;i++){let v=(T[i]-lo)/(hi-lo);v=v<0?0:v>1?1:v;const k=(v*255|0)*3;d[i*4]=lut[k];d[i*4+1]=lut[k+1];d[i*4+2]=lut[k+2];d[i*4+3]=255;}
+  if(scale===1){ctx.putImageData(id,0,0);return;}
+  const tmp=document.createElement("canvas");tmp.width=im.W;tmp.height=im.H;tmp.getContext("2d").putImageData(id,0,0);
+  ctx.imageSmoothingEnabled=smooth;ctx.imageSmoothingQuality="high";ctx.drawImage(tmp,0,0,im.W*scale,im.H*scale);
+}
+function markLabel(m,i){const n=imgs[cur].marks.slice(0,i+1).filter(x=>x.type===m.type).length;return t(m.type==="spot"?"spot":m.type==="line"?"line":"rect")+n;}
+function drawMarks(ctx,im,sc,k){
+  // k = Canvas-Pixel je Bildschirmpixel; Text/Linien bleiben so auf dem Bildschirm gleich groß
+  k=k||1;const T=temps(im);const fpx=Math.round(13*k);ctx.lineWidth=Math.max(1.5,sc*0.6);ctx.font=`600 ${fpx}px system-ui,sans-serif`;ctx.textBaseline="middle";
+  const label=(txt,x,y,col)=>{const p=fpx*.3,w=ctx.measureText(txt).width+p*2,hh=fpx*1.35;let lx=Math.min(x+fpx*.6,im.W*sc-w-2),ly=Math.max(hh/2+2,Math.min(y-fpx*.7,im.H*sc-hh/2-2));
+    ctx.fillStyle="rgba(0,0,0,.6)";ctx.fillRect(lx,ly-hh/2,w,hh);ctx.fillStyle=col;ctx.fillText(txt,lx+p,ly);};
+  const cross=(x,y,col,r=3.5*Math.max(1,k*3/sc))=>{ctx.strokeStyle="rgba(0,0,0,.7)";ctx.lineWidth=sc*1.1;ctx.beginPath();ctx.moveTo(x-r*sc,y);ctx.lineTo(x+r*sc,y);ctx.moveTo(x,y-r*sc);ctx.lineTo(x,y+r*sc);ctx.stroke();
+    ctx.strokeStyle=col;ctx.lineWidth=sc*.5;ctx.beginPath();ctx.moveTo(x-r*sc,y);ctx.lineTo(x+r*sc,y);ctx.moveTo(x,y-r*sc);ctx.lineTo(x,y+r*sc);ctx.stroke();};
+  if(settings.hotCold){
+    const s=stats(im,T,0,0,im.W-1,im.H-1,false);
+    if(s.pmax){const [x,y]=s.pmax.map(v=>(v+.5)*sc);cross(x,y,"#ff4040");label(`${t("hot")} ${fmt(s.max)}`,x,y,"#ff8080");}
+    if(s.pmin){const [x,y]=s.pmin.map(v=>(v+.5)*sc);cross(x,y,"#40a0ff");label(`${t("cold")} ${fmt(s.min)}`,x,y,"#80c0ff");}
+  }
+  im.marks.forEach((m,i)=>{
+    const col=i===selMark?"#ffd43b":"#fff";const lb=markLabel(m,i);
+    if(m.type==="spot"){const x=(m.x+.5)*sc,y=(m.y+.5)*sc;cross(x,y,col);label(`${lb} ${fmt(T[m.y*im.W+m.x])}`,x,y,col);}
+    else{
+      const x1=(m.x1+.5)*sc,y1=(m.y1+.5)*sc,x2=(m.x2+.5)*sc,y2=(m.y2+.5)*sc;
+      ctx.strokeStyle="rgba(0,0,0,.6)";ctx.lineWidth=sc*1.1;
+      if(m.type==="line"){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.strokeStyle=col;ctx.lineWidth=sc*.5;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
+      else{ctx.strokeRect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1));ctx.strokeStyle=col;ctx.lineWidth=sc*.5;ctx.strokeRect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1));}
+      const s=stats(im,T,m.x1,m.y1,m.x2,m.y2,m.type==="line");
+      label(`${lb} ${t("mean")} ${fmt(s.mean)}`,Math.min(x1,x2),Math.min(y1,y2),col);
+    }
+  });
+  if(drag&&drag.preview){const p=drag.preview;ctx.strokeStyle="#ffd43b";ctx.lineWidth=sc*.5;ctx.setLineDash([sc*2,sc*2]);
+    if(p.type==="line"){ctx.beginPath();ctx.moveTo((p.x1+.5)*sc,(p.y1+.5)*sc);ctx.lineTo((p.x2+.5)*sc,(p.y2+.5)*sc);ctx.stroke();}
+    else ctx.strokeRect((Math.min(p.x1,p.x2)+.5)*sc,(Math.min(p.y1,p.y2)+.5)*sc,Math.abs(p.x2-p.x1)*sc,Math.abs(p.y2-p.y1)*sc);
+    ctx.setLineDash([]);}
+}
+function drawBar(c,im,h,light){
+  const T=temps(im),[lo,hi]=range(im,T),lut=LUT[settings.palette];
+  const fs=Math.max(10,Math.round(h*0.032)),font=`${fs}px system-ui,sans-serif`;
+  const m=document.createElement("canvas").getContext("2d");m.font=font;
+  let tw=0;for(let i=0;i<=5;i++)tw=Math.max(tw,m.measureText(fmt(hi-(hi-lo)*i/5)).width);
+  const bw=Math.round(fs*1.3),w=Math.ceil(bw+6+tw+4);c.width=w;c.height=h;const x=c.getContext("2d");
+  x.fillStyle=light?"#fff":"#000";x.fillRect(0,0,w,h);
+  const top=fs,bot=h-fs;
+  for(let y=Math.floor(top);y<bot;y++){const v=1-(y-top)/(bot-top);const k=(Math.round(v*255))*3;x.fillStyle=`rgb(${lut[k]},${lut[k+1]},${lut[k+2]})`;x.fillRect(0,y,bw,1);}
+  x.fillStyle=light?"#222":"#ddd";x.font=font;x.textBaseline="middle";
+  for(let i=0;i<=5;i++){const v=hi-(hi-lo)*i/5,y=top+(bot-top)*i/5;x.fillRect(bw,Math.round(y),3,1);x.fillText(fmt(v),bw+6,y);}
+}
+function drawVis(c,im,h){
+  if(!im.vis){c.width=1;c.height=1;return;}
+  c.height=h;c.width=Math.round(h*im.vis.width/im.vis.height);c.getContext("2d").drawImage(im.vis,0,0,c.width,c.height);
+}
+function drawBlend(ctx,im,sc){
+  if(!im.vis)return;
+  const W=im.W*sc,H=im.H*sc,z=settings.bZoom,vw=W*z,vh=vw*im.vis.height/im.vis.width;
+  ctx.save();ctx.globalAlpha=1;ctx.drawImage(im.vis,(W-vw)/2+settings.bX*W,(H-vh)/2+settings.bY*H,vw,vh);ctx.restore();
+}
+function refreshAll(){
+  if(cur<0||!imgs[cur])return;const im=imgs[cur];
+  const c=$("thermal"),ctx=c.getContext("2d");c.width=im.W*S;c.height=im.H*S;
+  const blend=settings.visMode==="blend"&&im.vis;
+  if(blend){drawBlend(ctx,im,S);const tmp=document.createElement("canvas");tmp.width=c.width;tmp.height=c.height;drawThermal(tmp.getContext("2d"),im,S,settings.smooth);ctx.globalAlpha=settings.bOp;ctx.drawImage(tmp,0,0);ctx.globalAlpha=1;}
+  else drawThermal(ctx,im,S,settings.smooth);
+  const disp=parseFloat(c.style.width)||c.width,kUsed=c.width/disp;drawMarks(ctx,im,S,kUsed);
+  drawBar($("bar"),im,c.height);
+  const showSide=settings.visMode==="side"&&im.vis;$("wrapV").hidden=!showSide;if(showSide)drawVis($("vis"),im,c.height);
+  $("blendCtl").hidden=settings.visMode!=="blend";$("noVis").hidden=!!im.vis;
+  fitStage();renderTable();renderInfo();renderProfile();
+  const kNow=c.width/(parseFloat(c.style.width)||c.width);
+  if(!refreshAll._again&&Math.abs(kNow-kUsed)/kNow>0.03){refreshAll._again=true;refreshAll();refreshAll._again=false;}
+}
+function fitStage(){
+  const st=$("stage"),narrow=matchMedia("(max-width:1000px)").matches;
+  const H=narrow?innerHeight*0.7:st.clientHeight-24,Wt=st.clientWidth-24;if(H<=0||Wt<=0)return;
+  const th=$("thermal"),bar=$("bar"),vis=$("vis"),showV=!$("wrapV").hidden;
+  // Höhe h so wählen, dass Wärmebild + Skala (+ Echtbild) in Breite und Höhe passen
+  const rT=th.width/th.height,rV=showV?vis.width/vis.height:0,barPxPerH=bar.width/bar.height;
+  const gaps=12*(showV?2:1);
+  const h=Math.max(50,Math.min(H,(Wt-gaps)/(rT+rV+barPxPerH)));
+  th.style.height=h+"px";th.style.width=h*rT+"px";
+  bar.style.height=h+"px";bar.style.width=h*barPxPerH+"px";
+  if(showV){vis.style.height=h+"px";vis.style.width=h*rV+"px";}
+  st.style.height=narrow?(h+24)+"px":"";
+}
+let rsT;addEventListener("resize",()=>{fitStage();clearTimeout(rsT);rsT=setTimeout(refreshAll,120);});
+
+/* =============== Tabelle, Info, Profil =============== */
+function renderTable(){
+  const im=imgs[cur],T=temps(im),tb=$("mtab").tBodies[0];tb.innerHTML="";
+  const add=(name,s,i)=>{const tr=document.createElement("tr");if(i===selMark)tr.className="sel";
+    tr.innerHTML=`<td>${name}</td><td>${fmt(s.min)}</td><td>${fmt(s.max)}</td><td>${fmt(s.mean)}</td><td>${i>=0?'<button class="del" title="✕">✕</button>':""}</td>`;
+    if(i>=0){tr.onclick=e=>{if(e.target.classList.contains("del")){im.marks.splice(i,1);selMark=-1;}else selMark=i;refreshAll();};}
+    tb.appendChild(tr);};
+  add(t("typeImg"),stats(im,T,0,0,im.W-1,im.H-1,false),-1);
+  im.marks.forEach((m,i)=>{const s=m.type==="spot"?(v=>({min:v,max:v,mean:v}))(T[m.y*im.W+m.x]):stats(im,T,m.x1,m.y1,m.x2,m.y2,m.type==="line");add(markLabel(m,i),s,i);});
+}
+function renderInfo(){
+  const im=imgs[cur],m=im.meta,T=temps(im);let s=0;for(const v of T)s+=v;
+  const corr=Math.abs(im.eps-m.eps)>1e-4||Math.abs(im.trefl-m.trefl)>1e-3;
+  const rows=[[t("iFile"),im.name],[t("iDate"),im.date?im.date.toLocaleString(lang()):"–"],[t("iSize"),`${im.W} × ${im.H} ${t("pixel")}`],
+    [t("iEps"),fmt(m.eps,2)+(corr?` → ${fmt(im.eps,2)} (${t("corrActive")})`:"")],[t("iRefl"),fmt(m.trefl)+" °C"],[t("iDist"),fmt(m.dist,1)+" m"],[t("iHum"),fmt(m.hum,0)+" %"],
+    [t("iRange"),`${fmt(m.rLo,0)} … ${fmt(m.rHi,0)} °C`],[t("iMinMax"),`${fmt(m.tmin,2)} / ${fmt(m.tmax,2)} °C`],[t("iMean"),fmt(s/T.length,2)+" °C"],
+    [t("iModel"),im.model||"–"],[t("iSn"),im.sn||"–"],[t("iFw"),im.fw||"–"]];
+  $("info").innerHTML="";rows.forEach(([k,v])=>{const a=document.createElement("div");a.textContent=k;const b=document.createElement("div");b.textContent=v;$("info").append(a,b);});
+}
+function renderProfile(){
+  const im=imgs[cur],c=$("profile");const m=im.marks[selMark]||[...im.marks].reverse().find(x=>x.type==="line");
+  if(!m||m.type!=="line"){c.hidden=true;return;}c.hidden=false;
+  const s=stats(im,temps(im),m.x1,m.y1,m.x2,m.y2,true),p=s.pts;
+  const dpr=devicePixelRatio||1,W=c.clientWidth*dpr,H=c.clientHeight*dpr;c.width=W;c.height=H;const x=c.getContext("2d");
+  const pad=30*dpr,lo=s.min,hi=s.max===s.min?s.min+1:s.max;
+  const fg=getComputedStyle(document.documentElement).getPropertyValue("--muted");
+  x.strokeStyle=fg;x.fillStyle=fg;x.font=`${10*dpr}px system-ui`;x.lineWidth=1;
+  x.fillText(fmt(hi),2,10*dpr);x.fillText(fmt(lo),2,H-4);
+  x.fillText(`${t("profileOf")} ${markLabel(m,im.marks.indexOf(m))}`,pad,10*dpr);
+  x.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--accent");x.lineWidth=2*dpr;x.beginPath();
+  p.forEach((v,i)=>{const px=pad+(W-pad-4)*i/(p.length-1||1),py=H-6-(H-18*dpr)*(v-lo)/(hi-lo);i?x.lineTo(px,py):x.moveTo(px,py);});x.stroke();
+}
+
+/* =============== Maus =============== */
+function evPix(e){const c=$("thermal"),r=c.getBoundingClientRect(),im=imgs[cur];
+  return [Math.max(0,Math.min(im.W-1,Math.floor((e.clientX-r.left)/r.width*im.W))),Math.max(0,Math.min(im.H-1,Math.floor((e.clientY-r.top)/r.height*im.H)))];}
+$("thermal").addEventListener("mousemove",e=>{
+  if(cur<0)return;const im=imgs[cur],[x,y]=evPix(e),T=temps(im);
+  const v=T[y*im.W+x];$("readout").innerHTML=`<span class="big">${fmt(v,1)} °C</span><span class="hint">x ${x} · y ${y}</span>`;
+  const tip=$("tip"),st=$("stage").getBoundingClientRect();tip.hidden=false;tip.textContent=`${fmt(v,1)} °C`;
+  let tx=e.clientX-st.left+14,ty=e.clientY-st.top-28;if(tx+tip.offsetWidth>st.width-4)tx=e.clientX-st.left-tip.offsetWidth-14;if(ty<4)ty=e.clientY-st.top+16;
+  tip.style.left=tx+"px";tip.style.top=ty+"px";
+  if(drag){drag.preview={type:drag.type,x1:drag.x,y1:drag.y,x2:x,y2:y};refreshAll();}
+});
+$("thermal").addEventListener("mouseleave",()=>{$("tip").hidden=true;$("readout").innerHTML=`<span class="hint" data-i18n="readoutHint">${t("readoutHint")}</span>`;});
+$("thermal").addEventListener("mousedown",e=>{
+  if(cur<0)return;const im=imgs[cur],[x,y]=evPix(e);
+  if(tool==="spot"){im.marks.push({type:"spot",x,y});selMark=im.marks.length-1;refreshAll();renderFileList();}
+  else if(tool==="line"||tool==="rect"){drag={type:tool,x,y};}
+  else{ // Auswahl der nächstgelegenen Messung
+    let best=-1,bd=8;im.marks.forEach((m,i)=>{let d;if(m.type==="spot")d=Math.hypot(m.x-x,m.y-y);else{const cx=(m.x1+m.x2)/2,cy=(m.y1+m.y2)/2;d=Math.hypot(cx-x,cy-y)/2;}if(d<bd){bd=d;best=i;}});
+    selMark=best;refreshAll();}
+});
+addEventListener("mouseup",e=>{
+  if(!drag||cur<0)return;const p=drag.preview;drag=null;
+  if(p&&(Math.abs(p.x2-p.x1)+Math.abs(p.y2-p.y1))>=2){imgs[cur].marks.push(p);selMark=imgs[cur].marks.length-1;}
+  refreshAll();
+});
+document.querySelectorAll(".tool").forEach(b=>b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll(".tool").forEach(x=>x.classList.toggle("active",x===b));});
+addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA"||e.target.tagName==="SELECT")return;
+  if((e.key==="Delete"||e.key==="Backspace")&&cur>=0&&selMark>=0){imgs[cur].marks.splice(selMark,1);selMark=-1;refreshAll();}
+  if(e.key==="ArrowDown"||e.key==="ArrowRight"){if(cur<imgs.length-1)select(cur+1);e.preventDefault();}
+  if(e.key==="ArrowUp"||e.key==="ArrowLeft"){if(cur>0)select(cur-1);e.preventDefault();}
+  const map={"1":"none","2":"spot","3":"line","4":"rect"};if(map[e.key])document.querySelector(`.tool[data-tool=${map[e.key]}]`).click();
+});
+
+/* =============== Steuerelemente =============== */
+$("palette").onchange=e=>{settings.palette=e.target.value;saveSettings();refreshAll();renderFileList();};
+$("smooth").checked=settings.smooth;$("smooth").onchange=e=>{settings.smooth=e.target.checked;saveSettings();refreshAll();};
+$("rangeMode").value=settings.rangeMode||"auto";$("rangeInputs").hidden=$("rangeMode").value!=="manual";
+$("rangeMode").onchange=e=>{settings.rangeMode=e.target.value;$("rangeInputs").hidden=e.target.value!=="manual";
+  if(e.target.value==="manual"&&cur>=0){const [lo,hi]=range(imgs[cur],temps(imgs[cur]));settings.rMin=+lo.toFixed(1);settings.rMax=+hi.toFixed(1);$("rMin").value=settings.rMin;$("rMax").value=settings.rMax;}
+  saveSettings();refreshAll();renderFileList();};
+$("rMin").value=settings.rMin??"";$("rMax").value=settings.rMax??"";
+["rMin","rMax"].forEach(k=>$(k).oninput=e=>{settings[k]=parseFloat(e.target.value);saveSettings();refreshAll();});
+$("showHotCold").checked=settings.hotCold;$("showHotCold").onchange=e=>{settings.hotCold=e.target.checked;saveSettings();refreshAll();};
+$("btnClearM").onclick=()=>{if(cur>=0){imgs[cur].marks=[];selMark=-1;refreshAll();}};
+$("eps").oninput=e=>{if(cur<0)return;const v=parseFloat(String(e.target.value).replace(",","."));if(v>0.04&&v<=1){imgs[cur].eps=v;refreshAll();}};
+$("trefl").oninput=e=>{if(cur<0)return;const v=parseFloat(String(e.target.value).replace(",","."));if(isFinite(v)){imgs[cur].trefl=v;refreshAll();}};
+$("btnResetCorr").onclick=()=>{if(cur<0)return;const im=imgs[cur];im.eps=im.meta.eps;im.trefl=im.meta.trefl;select(cur);};
+$("note").oninput=e=>{if(cur>=0)imgs[cur].note=e.target.value;};
+$("visMode").value=settings.visMode;$("visMode").onchange=e=>{settings.visMode=e.target.value;saveSettings();refreshAll();};
+const BLEND_DEF={bOp:.6,bZoom:1.25,bX:0,bY:0},BLEND_OUT={bOp:["oOp",v=>Math.round(v*100)+" %"],bZoom:["oZoom",v=>fmt(v,2)+"×"],bX:["oX",v=>Math.round(v*100)+" %"],bY:["oY",v=>Math.round(v*100)+" %"]};
+function syncBlend(){for(const k in BLEND_DEF){$(k).value=settings[k];$(BLEND_OUT[k][0]).textContent=BLEND_OUT[k][1](settings[k]);}}
+for(const k in BLEND_DEF)$(k).oninput=e=>{settings[k]=parseFloat(e.target.value);saveSettings();syncBlend();refreshAll();};
+$("btnBlendReset").onclick=()=>{Object.assign(settings,BLEND_DEF);saveSettings();syncBlend();refreshAll();};
+syncBlend();
+$("btnSettings").onclick=()=>{$("setLang").value=settings.lang;$("setNum").value=settings.num;$("setTheme").value=settings.theme;$("dlgSettings").showModal();};
+$("btnCloseSettings").onclick=()=>$("dlgSettings").close();
+$("setLang").onchange=e=>{settings.lang=e.target.value;saveSettings();applyI18n();renderFileList();};
+$("setNum").onchange=e=>{settings.num=e.target.value;saveSettings();refreshAll();renderFileList();};
+$("setTheme").onchange=e=>{settings.theme=e.target.value;saveSettings();applyTheme();};
+function applyTheme(){const th=settings.theme;const dark=th==="system"?matchMedia("(prefers-color-scheme: dark)").matches:th==="dark";document.documentElement.dataset.theme=dark?"dark":"light";refreshAll();}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(settings.theme==="system")applyTheme();});
+
+/* =============== Export =============== */
+const pad2=n=>String(n).padStart(2,"0");
+function stampOf(d){d=d||new Date();return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}_${pad2(d.getHours())}-${pad2(d.getMinutes())}-${pad2(d.getSeconds())}`;}
+function baseName(im){return im.name.replace(/\.jpe?g$/i,"");}
+function download(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);}
+function csvSep(){return comma()?";":",";}
+function csvCell(v){v=String(v??"");const sep=csvSep();return (v.includes(sep)||/["\n\r]/.test(v))?'"'+v.replace(/"/g,'""')+'"':v;}
+$("btnCsv").onclick=()=>{
+  const im=imgs[cur],T=temps(im),sep=csvSep();const lines=[];
+  lines.push(csvCell(`${im.name} – °C – ${im.W}x${im.H} – ε ${fmt(im.eps,2)}`));
+  for(let y=0;y<im.H;y++){const r=[];for(let x=0;x<im.W;x++)r.push(fmt(T[y*im.W+x],2));lines.push(r.join(sep));}
+  download(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv"}),`${baseName(im)}_matrix.csv`);
+};
+$("btnCsvAll").onclick=()=>{
+  const sep=csvSep(),C=t("csvCols"),rows=[C.join(sep)];
+  for(const im of imgs){const T=temps(im);const base=[im.name,im.date?im.date.toLocaleString(lang()):"",im.note];
+    const push=(name,type,s,c)=>rows.push([...base,name,type,fmt(s.min,2),fmt(s.max,2),fmt(s.mean,2),...c,fmt(im.eps,2),fmt(im.trefl,1)].map(csvCell).join(sep));
+    const prevCur=cur;cur=imgs.indexOf(im);
+    push(t("typeImg"),t("typeImg"),stats(im,T,0,0,im.W-1,im.H-1,false),["","","",""]);
+    im.marks.forEach((m,i)=>{
+      if(m.type==="spot"){const v=T[m.y*im.W+m.x];push(markLabel(m,i),t("typeSpot"),{min:v,max:v,mean:v},[m.x,m.y,"",""]);}
+      else push(markLabel(m,i),t(m.type==="line"?"typeLine":"typeRect"),stats(im,T,m.x1,m.y1,m.x2,m.y2,m.type==="line"),[m.x1,m.y1,m.x2,m.y2]);});
+    cur=prevCur;}
+  download(new Blob(["﻿"+rows.join("\r\n")],{type:"text/csv"}),`thermal_overview_${stampOf()}.csv`);
+};
+$("btnReport").onclick=()=>{
+  const im=imgs[cur],T=temps(im),sc=4,IW=im.W*sc,IH=im.H*sc,M=40,barW=Math.round(IH*0.16);
+  const visW=im.vis?Math.round(IH*im.vis.width/im.vis.height):0;
+  const W=M*2+IW+12+barW+(visW?24+visW:0),tableH=40+28*(1+im.marks.length),H=M+70+IH+30+Math.max(tableH,260)+60;
+  const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+  x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#111";x.textBaseline="top";
+  x.font="700 28px system-ui,sans-serif";x.fillText(t("reportTitle"),M,M);
+  x.font="16px system-ui,sans-serif";x.fillStyle="#555";x.fillText(`${im.name}  ·  ${im.date?im.date.toLocaleString(lang()):""}${im.note?"  ·  "+im.note:""}`,M,M+38);
+  const y0=M+70;
+  const tc=document.createElement("canvas");tc.width=IW;tc.height=IH;const tx=tc.getContext("2d");drawThermal(tx,im,sc,settings.smooth);drawMarks(tx,im,sc,1.5);
+  x.drawImage(tc,M,y0);
+  const bc=document.createElement("canvas");drawBar(bc,im,IH,true);x.drawImage(bc,M+IW+12,y0);
+  if(im.vis)x.drawImage(im.vis,M+IW+12+bc.width+24,y0,visW,IH);
+  // Tabelle
+  let ty=y0+IH+30;x.fillStyle="#111";x.font="600 16px system-ui,sans-serif";
+  const cols=[M,M+170,M+270,M+370];x.fillText(t("measurements"),M,ty);ty+=28;
+  x.font="600 14px system-ui,sans-serif";x.fillStyle="#666";["",`Min °C`,`Max °C`,`${t("mean")} °C`].forEach((h,i)=>x.fillText(h,cols[i],ty));ty+=24;
+  x.font="14px system-ui,sans-serif";x.fillStyle="#111";
+  const line=(n,s)=>{x.fillText(n,cols[0],ty);x.fillText(fmt(s.min),cols[1],ty);x.fillText(fmt(s.max),cols[2],ty);x.fillText(fmt(s.mean),cols[3],ty);ty+=24;};
+  line(t("typeImg"),stats(im,T,0,0,im.W-1,im.H-1,false));
+  im.marks.forEach((m,i)=>{line(markLabel(m,i),m.type==="spot"?(v=>({min:v,max:v,mean:v}))(T[m.y*im.W+m.x]):stats(im,T,m.x1,m.y1,m.x2,m.y2,m.type==="line"));});
+  // Parameter
+  let py=y0+IH+30;const px=M+520;x.font="600 16px system-ui,sans-serif";x.fillText(t("info"),px,py);py+=28;x.font="14px system-ui,sans-serif";
+  const corr=Math.abs(im.eps-im.meta.eps)>1e-4||Math.abs(im.trefl-im.meta.trefl)>1e-3;
+  [[t("iEps"),fmt(im.eps,2)+(corr?` (${t("corrActive")}, ${t("camShort")} ${fmt(im.meta.eps,2)})`:"")],[t("iRefl"),fmt(im.trefl)+" °C"],[t("iDist"),fmt(im.meta.dist,1)+" m"],[t("iHum"),fmt(im.meta.hum,0)+" %"],[t("iModel"),im.model||"–"],[t("iSn"),im.sn||"–"],[t("iFw"),im.fw||"–"]]
+    .forEach(([k,v])=>{x.fillStyle="#666";x.fillText(k,px,py);x.fillStyle="#111";x.fillText(v,px+150,py);py+=22;});
+  x.fillStyle="#888";x.font="12px system-ui,sans-serif";x.fillText(`${t("createdWith")} Thermal Analyzer v${VERSION} · voltmeister.de · ${new Date().toLocaleString(lang())}`,M,H-30);
+  c.toBlob(b=>download(b,`${baseName(im)}_report.png`),"image/png");
+};
+
+/* =============== Beispiel (nur online, z. B. GitHub Pages) =============== */
+const SAMPLES=["samples/HM20261125040705.jpeg","samples/HM20261125040705.VIS.jpeg"];
+if(/^https?:$/.test(location.protocol))$("btnDemo").hidden=false;
+$("btnDemo").onclick=async()=>{
+  try{const files=await Promise.all(SAMPLES.map(async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return new File([await r.blob()],u.split("/").pop(),{type:"image/jpeg"});}));
+    await loadFiles(files);}catch(e){alert(t("demoFail"));}
+};
+
+/* =============== Einklappbare Bereiche =============== */
+document.querySelectorAll("details[data-sec]").forEach(d=>{const k=d.dataset.sec;d.open=(settings.sec||SEC_DEF)[k]??true;
+  d.addEventListener("toggle",()=>{settings.sec={...(settings.sec||SEC_DEF),[k]:d.open};saveSettings();if(k==="measurements"&&d.open&&cur>=0)renderProfile();});});
+
+/* =============== Start =============== */
+applyI18n();renderFileList();select(-1);
+</script>
+<script>
+// Installierbare App (PWA): nur über https, nicht als lokale Datei
+if (window.isSecureContext && location.protocol !== "file:" && "serviceWorker" in navigator) {
+  const m = document.createElement("link"); m.rel = "manifest"; m.href = "manifest.webmanifest"; document.head.appendChild(m);
+  const a = document.createElement("link"); a.rel = "apple-touch-icon"; a.href = "icons/icon-192.png"; document.head.appendChild(a);
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>
